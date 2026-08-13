@@ -1,0 +1,236 @@
+// Same Day Courier — Phase 1 target schema (claude.md Section 3)
+// Back-relations on User/Account added so Prisma validates.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OPS
+  ACCOUNTS
+  ADMIN
+}
+
+enum PricingTier {
+  OLD
+  NEW
+  HIGHER_LIABILITY
+}
+
+enum JobStatus {
+  BOOKED
+  QUOTE_APPROVED
+  DRIVER_ASSIGNED
+  IN_TRANSIT
+  DELIVERED
+  INVOICED
+}
+
+enum StopType {
+  COLLECTION
+  DELIVERY
+}
+
+enum StopStatus {
+  PENDING
+  COMPLETE
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  role         Role
+  /// Neon Auth user id — null until invite is accepted
+  authUserId   String?       @unique
+  createdAt    DateTime      @default(now())
+  jobsCreated  Job[]         @relation("JobCreatedBy")
+  quotesCreated Quote[]      @relation("QuoteCreatedBy")
+  editLogs     JobEditLog[]
+  knownDevices KnownDevice[]
+  invites      InviteToken[]
+}
+
+/// Device recognition for step-up OTP on new IP+UA (Pass 1 auth)
+model KnownDevice {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fingerprint String // sha256(ip|ua) hex
+  label       String? // truncated UA for humans
+  ipLastSeen  String?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([userId, fingerprint])
+  @@index([userId])
+}
+
+/// Admin invite — invitee sets their own password; Admin never chooses one
+model InviteToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Account {
+  id           String      @id @default(cuid())
+  name         String
+  billingEmail String
+  address      String
+  pricingTier  PricingTier
+  vatTreatment Decimal     @default(20.0) // percent
+  bookingNotes String? // shown as a prompt to Ops at booking time, never sent to customer
+  jobs         Job[]
+  quotes       Quote[]
+  invoices     Invoice[]
+  createdAt    DateTime    @default(now())
+}
+
+model Driver {
+  id              String  @id @default(cuid())
+  name            String
+  contact         String
+  vehicleAssigned String?
+  jobs            Job[]
+}
+
+model Job {
+  id          String       @id @default(cuid())
+  docketRef   String       @unique // auto-generated, e.g. SDC-YYYYMMDD-XXXX
+  accountId   String
+  account     Account      @relation(fields: [accountId], references: [id])
+  vehicleType String
+  /// Live Ops-editable customer-billed amount (Phase 1 manual / Phase 2 from Quote.total).
+  /// UNCHANGED meaning vs prior schema — eventually frozen at Invoiced. NEVER derived from driverCost.
+  quote       Decimal?
+  /// Frozen snapshot of Quote.engineTotal at convert-to-job. Immutable for the life of the job.
+  /// Nullable: Phase 1 jobs created without a Quote have no snapshot until conversion path is used.
+  engineQuote Decimal?
+  driverCost  Decimal? // internal cost. Structurally separate from quote / engineQuote.
+  status      JobStatus    @default(BOOKED)
+  driverId    String?
+  driver      Driver?      @relation(fields: [driverId], references: [id])
+  eta         DateTime?
+  createdById String
+  createdBy   User         @relation("JobCreatedBy", fields: [createdById], references: [id])
+  stops       JobStop[]
+  editLogs    JobEditLog[]
+  invoiceLine InvoiceLine?
+  /// Optional source Quote when this Job was created via convert-to-job.
+  sourceQuote Quote?
+  createdAt   DateTime     @default(now())
+}
+
+/// Pre-job priced quote. Phase 2 engine writes engineTotal; Ops may override total.
+/// Job.quote remains the live post-conversion billed amount (see Job model).
+model Quote {
+  id                   String      @id @default(cuid())
+  accountId            String
+  account              Account     @relation(fields: [accountId], references: [id])
+  vehicleType          String
+  /// Minimal inputs for stub recalculation UI (Phase 2 replaces with full stop model).
+  collectionPostcode   String
+  deliveryPostcode     String
+  collectionAddress    String
+  deliveryAddress      String
+  /// Written once per recalculation by the pricing engine (stub until Phase 2). Never mutate
+  /// after that calculation except via a new recalculate call.
+  engineTotal          Decimal
+  /// Effective quoted price — starts equal to engineTotal; may diverge under manual override.
+  total                Decimal
+  isManualOverride     Boolean     @default(false)
+  /// REQUIRED at API layer when isManualOverride = true (no DB CHECK — enforced in validateQuoteOverride).
+  overrideReason       String?
+  convertedJobId       String?     @unique
+  convertedJob         Job?        @relation(fields: [convertedJobId], references: [id])
+  createdById          String
+  createdBy            User        @relation("QuoteCreatedBy", fields: [createdById], references: [id])
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  @@index([accountId])
+}
+
+model JobStop {
+  id            String     @id @default(cuid())
+  jobId         String
+  job           Job        @relation(fields: [jobId], references: [id])
+  sequenceOrder Int // as entered by Ops — DO NOT auto-reorder for routing
+  type          StopType
+  address       String
+  status        StopStatus @default(PENDING)
+  podSigneeName String?
+  podTimestamp  DateTime?
+}
+
+model JobEditLog {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id])
+  editedById   String
+  editedBy     User     @relation(fields: [editedById], references: [id])
+  fieldChanged String
+  oldValue     String?
+  newValue     String?
+  note         String? // REQUIRED (enforce at API layer) if job.status was >= DELIVERED at time of edit
+  createdAt    DateTime @default(now())
+}
+
+model PricingRule {
+  // Phase 2 — populate from confirmed rate tables; table exists in Phase 1 schema
+  id                     String      @id @default(cuid())
+  tier                   PricingTier
+  vehicleType            String
+  mileBandMin            Int
+  mileBandMax            Int? // null = open-ended band (e.g. "101+")
+  baseRate               Decimal? // flat rate for banded rows
+  perMileRate            Decimal? // for open-ended bands priced per mile
+  londonSurcharge        Decimal
+  centralLondonSurcharge Decimal
+  overnightHoldSurcharge Decimal
+  weekendHoldSurcharge   Decimal
+  weekendJobSurcharge    Decimal
+  multiDropSurcharge     Decimal // flat, once per job if stop count > 2
+  handballSurcharge      Decimal
+  cxFallbackMultiplier   Decimal? // HIGHER_LIABILITY value unconfirmed — do not hardcode a guess
+}
+
+model InvoiceRun {
+  id        String    @id @default(cuid())
+  runDate   DateTime // Monday or Thursday
+  invoices  Invoice[]
+  createdAt DateTime  @default(now())
+}
+
+model Invoice {
+  id           String        @id @default(cuid())
+  invoiceRunId String
+  invoiceRun   InvoiceRun    @relation(fields: [invoiceRunId], references: [id])
+  accountId    String
+  account      Account       @relation(fields: [accountId], references: [id])
+  lines        InvoiceLine[]
+  vatAmount    Decimal
+  totalAmount  Decimal
+  createdAt    DateTime      @default(now())
+}
+
+model InvoiceLine {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+  jobId     String  @unique
+  job       Job     @relation(fields: [jobId], references: [id])
+  amount    Decimal // = job.quote at time of invoicing, frozen
+}

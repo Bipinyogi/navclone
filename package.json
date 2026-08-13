@@ -1,17 +1,29 @@
 {
-  "name": "webapp",
+  "name": "navclone",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:schema": "tsx scripts/schema-smoke.ts",
+    "test:invite-collision": "tsx --env-file=.env scripts/repro-invite-collision.ts",
+    "test:pass2-guard": "tsx scripts/test-pass2-invite-guard.ts",
+    "test:pass2-invite-http": "tsx --env-file=.env scripts/test-pass2-invite-http.ts",
+    "test:phase1-enforcement": "tsx scripts/test-phase1-enforcement.ts",
+    "test:phase1-enforcement-http": "tsx --env-file=.env scripts/test-phase1-enforcement-http.ts",
+    "test:quote-override": "tsx scripts/test-quote-override.ts",
+    "test:quote-override-db": "tsx --env-file=.env scripts/test-quote-override-db.ts",
+    "check:api-guards": "tsx scripts/check-api-guard-imports.ts"
   },
   "dependencies": {
+    "@neondatabase/auth": "^0.4.2-beta",
+    "@prisma/client": "^6.19.3",
     "next": "16.3.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "recharts": "^3.10.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -21,7 +33,9 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
+    "prisma": "^6.19.3",
     "tailwindcss": "^4",
+    "tsx": "^4.23.12",
     "typescript": "^5"
   }
 }
