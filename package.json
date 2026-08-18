@@ -13,9 +13,11 @@
     "test:pass2-invite-http": "tsx --env-file=.env scripts/test-pass2-invite-http.ts",
     "test:phase1-enforcement": "tsx scripts/test-phase1-enforcement.ts",
     "test:phase1-enforcement-http": "tsx --env-file=.env scripts/test-phase1-enforcement-http.ts",
+    "test:step1-signoff-evidence": "tsx --env-file=.env scripts/step1-signoff-evidence.ts",
     "test:quote-override": "tsx scripts/test-quote-override.ts",
     "test:quote-override-db": "tsx --env-file=.env scripts/test-quote-override-db.ts",
-    "check:api-guards": "tsx scripts/check-api-guard-imports.ts"
+    "check:api-guards": "tsx scripts/check-api-guard-imports.ts",
+    "set-user-password": "tsx --env-file=.env scripts/set-user-password.ts"
   },
   "dependencies": {
     "@neondatabase/auth": "^0.4.2-beta",

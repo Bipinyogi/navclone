@@ -1,26 +1,99 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --color-bg: #f4f1eb;
+  --color-surface: #fffcf7;
+  --color-surface-muted: #ebe6dc;
+  --color-text: #1a2332;
+  --color-text-muted: #3d4a5c;
+  --color-text-subtle: #6b7789;
+  --color-border: #d4cdc0;
+  --color-border-strong: #a89f8f;
+  --color-primary: #c45c26;
+  --color-primary-hover: #a84d1f;
+  --color-primary-fg: #fffaf5;
+  --color-danger: #b42318;
+  --color-warning: #b54708;
+  --color-warning-bg: #fff4e5;
+  --color-success: #027a48;
+  --color-success-bg: #e8f5ee;
+
+  --status-booked-bg: #e8edf4;
+  --status-booked-fg: #2c4a6e;
+  --status-quote-bg: #eef0ff;
+  --status-quote-fg: #3538a6;
+  --status-driver-bg: #fff4e5;
+  --status-driver-fg: #93370d;
+  --status-transit-bg: #e0f2fe;
+  --status-transit-fg: #0c4a6e;
+  --status-delivered-bg: #e8f5ee;
+  --status-delivered-fg: #027a48;
+  --status-invoiced-bg: #f2f4f7;
+  --status-invoiced-fg: #344054;
+
+  --role-ops-bg: #fff4e5;
+  --role-ops-fg: #93370d;
+  --role-accounts-bg: #e8edf4;
+  --role-accounts-fg: #2c4a6e;
+  --role-admin-bg: #1a2332;
+  --role-admin-fg: #f4f1eb;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --font-sans: var(--font-source-sans);
+  --font-display: var(--font-barlow);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-source-sans), system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-barlow), var(--font-source-sans), system-ui, sans-serif;
+}
+
+/* Subtle paper grain for shell atmosphere */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+  z-index: -1;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.data-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+table.data-table td {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.875rem;
+}
+
+table.data-table tbody tr:hover {
+  background: var(--color-surface-muted);
+}
+
+table.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
